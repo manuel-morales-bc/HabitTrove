@@ -4,6 +4,9 @@ import path from 'path';
 import archiver from 'archiver';
 import { loadSettings } from '@/app/actions/data'; // Adjust path if needed
 import { DateTime } from 'luxon';
+import { getStorageBackend } from '@/lib/storage/config';
+import { loadDataRaw } from '@/lib/storage';
+import type { DataType } from '@/lib/types';
 
 const BACKUP_DIR = path.join(process.cwd(), 'backups');
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -121,6 +124,18 @@ export async function runBackup() {
       // Pipe archive data to the file
       archive.pipe(output);
 
+      const addMongoExport = async () => {
+        const backend = getStorageBackend();
+        if (backend !== 'mongo') return;
+
+        console.log('MongoDB backend detected. Exporting core documents into backup zip...');
+        const types: DataType[] = ['settings', 'habits', 'coins', 'wishlist', 'auth'];
+        for (const type of types) {
+          const data = await loadDataRaw<unknown>(type);
+          archive.append(JSON.stringify(data, null, 2), { name: `mongo/${type}.json` });
+        }
+      };
+
       // Append the entire data directory to the archive
       // The second argument specifies the path prefix inside the zip file (false means root)
       console.log(`Archiving directory: ${DATA_DIR}`);
@@ -128,11 +143,12 @@ export async function runBackup() {
 
       // Finalize the archive (writes the central directory)
       console.log('Finalizing archive...');
-      archive.finalize().catch(err => {
-        // Catch potential errors during finalization
-        console.error('Error during archive finalization:', err);
-        reject(err);
-      });
+      addMongoExport()
+        .then(() => archive.finalize())
+        .catch((err) => {
+          console.error('Error during mongo export or archive finalization:', err);
+          reject(err);
+        });
     });
 
   } catch (error) {

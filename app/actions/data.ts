@@ -29,6 +29,7 @@ import { signInSchema } from '@/lib/zod';
 import _ from 'lodash';
 import { getCurrentUser } from '@/lib/server-helpers'
 import { prepareDataForHashing, generateCryptoHash } from '@/lib/utils';
+import { loadDataRaw, saveDataRaw } from "@/lib/storage";
 
 
 
@@ -55,15 +56,6 @@ function getDefaultData<T>(type: DataType): T {
   return DATA_DEFAULTS[type]() as T;
 }
 
-async function ensureDataDir() {
-  const dataDir = path.join(process.cwd(), 'data')
-  try {
-    await fs.access(dataDir)
-  } catch {
-    await fs.mkdir(dataDir, { recursive: true })
-  }
-}
-
 // --- Backup Debug Action ---
 export async function triggerManualBackup(): Promise<{ success: boolean; message: string }> {
   // Optional: Add extra permission check if needed for debug actions
@@ -86,38 +78,14 @@ export async function triggerManualBackup(): Promise<{ success: boolean; message
 }
 
 async function loadData<T>(type: DataType): Promise<T> {
-  try {
-    await ensureDataDir()
-    const filePath = path.join(process.cwd(), 'data', `${type}.json`)
-
-    try {
-      await fs.access(filePath)
-    } catch {
-      // File doesn't exist, create it with default data
-      const initialData = getDefaultData(type)
-      await fs.writeFile(filePath, JSON.stringify(initialData, null, 2))
-      return initialData as T
-    }
-
-    // File exists, read and return its contents
-    const data = await fs.readFile(filePath, 'utf8')
-    const jsonData = JSON.parse(data) as T
-    return jsonData
-  } catch (error) {
-    console.error(`Error loading ${type} data:`, error)
-    return getDefaultData<T>(type)
-  }
+  return loadDataRaw<T>(type);
 }
 
 async function saveData<T>(type: DataType, data: T): Promise<void> {
   try {
     const user = await getCurrentUser()
     if (!user) throw new Error('User not authenticated')
-
-    await ensureDataDir()
-    const filePath = path.join(process.cwd(), 'data', `${type}.json`)
-    const saveData = data
-    await fs.writeFile(filePath, JSON.stringify(saveData, null, 2))
+    await saveDataRaw<T>(type, data);
   } catch (error) {
     console.error(`Error saving ${type} data:`, error)
   }
@@ -303,8 +271,6 @@ export async function loadSettings(): Promise<Settings> {
   const defaultSettings = getDefaultSettings()
 
   try {
-    const user = await getCurrentUser()
-    if (!user) return defaultSettings
     const data = await loadData<Settings>('settings')
     return { ...defaultSettings, ...data }
   } catch {

@@ -8,3 +8,24 @@ services:
     image: dohsimpson/habittrove
     environment:
       - AUTH_SECRET=your-secret-key-here # Replace with your actual secret
+      # --- Optional: MongoDB-backed storage (opt-in) ---
+      # By default HabitTrove stores data in JSON files under /app/data.
+      # To opt in to MongoDB, uncomment the variables below and the `mongodb` service.
+      #
+      # - HABITTROVE_DATA_BACKEND=mongo
+      # - MONGODB_URI=mongodb://mongodb:27017
+      # - MONGODB_DB=habittrove
+      # - MONGODB_COLLECTION=habittrove_data
+    # depends_on:
+    #   - mongodb
+
+  # mongodb:
+  #   image: mongo:7
+  #   restart: unless-stopped
+  #   ports:
+  #     - "27017:27017"
+  #   volumes:
+  #     - mongodb_data:/data/db
+
+# volumes:
+#   mongodb_data:
