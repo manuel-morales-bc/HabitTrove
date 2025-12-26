@@ -87,6 +87,31 @@ Choose your tag based on needs:
 
 **Note on Volumes:** The application stores user data in `/app/data` and backups in `/app/backups` inside the container. The examples above map `./data` and `./backups` from your host machine to these container directories. Ensure these host directories exist and have the correct permissions (`chown -R 1001:1001 data backups`).
 
+### Optional: MongoDB-backed storage (opt-in)
+
+By default, HabitTrove stores application data (habits/coins/wishlist/settings/users) as JSON files under `/app/data`.
+
+You can opt in to a MongoDB backend to move the core data into a proper NoSQL database **without changing the login flow** (NextAuth credentials stays the same).
+
+Set these environment variables:
+
+```bash
+# Opt in to MongoDB storage
+HABITTROVE_DATA_BACKEND=mongo
+
+# Mongo connection
+MONGODB_URI=mongodb://localhost:27017
+MONGODB_DB=habittrove
+
+# Optional (defaults to habittrove_data)
+MONGODB_COLLECTION=habittrove_data
+```
+
+Notes:
+
+- Backups still produce a ZIP under `backups/`. In MongoDB mode, the ZIP also includes exported JSON documents under `mongo/*.json`.
+- The `data/` directory is still used for uploaded avatars (`data/avatars/`).
+
 ### Building Locally
 
 If you want to build the image locally (useful for development):
